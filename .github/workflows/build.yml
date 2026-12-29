@@ -24,14 +24,21 @@ jobs:
           go vet ./...
           go test ./...
       - name: Build
+        # Small binaries: no symbol table, debug information, build IDs or paths
+        # (-s -w -buildid= -trimpath), no inlining (-l), then compressed with UPX
         run: |
+          sudo apt-get update -q && sudo apt-get install -qy upx-ucl
           mkdir dist
           for ARCH in amd64:x86_64 arm64:aarch64 ; do
             for TOOL in desktop-file-validate appstreamcli ; do
-              CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH%:*} go build -trimpath -ldflags='-s -w' \
+              CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH%:*} go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -gcflags=all=-l \
                 -o "dist/$TOOL-${ARCH#*:}" "./cmd/$TOOL"
             done
           done
+          upx --best --lzma dist/*
+          upx -t dist/*
+          dist/appstreamcli-x86_64 --version
+          dist/desktop-file-validate-x86_64 --version
           (cd dist && sha256sum -- * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:

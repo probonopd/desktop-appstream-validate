@@ -11,9 +11,10 @@ AppStream tools don't run, or can be built only with great difficulty.
 
 ## Download
 
-Each push to `main` that passes the tests is published under
-[Releases](../../releases) for x86_64 and aarch64, with `SHA256SUMS`. The binaries are stripped
-and compressed with [UPX](https://upx.github.io).
+Each push to `main` that passes the tests is published in the
+[v1 release](../../releases/tag/v1) for x86_64 and aarch64, with `SHA256SUMS`,
+replacing the earlier build; a breaking change gets a new version. The binaries
+are stripped and compressed with [UPX](https://upx.github.io).
 
 ## Build
 

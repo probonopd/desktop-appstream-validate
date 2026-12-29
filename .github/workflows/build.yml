@@ -47,6 +47,7 @@ jobs:
 
   release:
     needs: build
+    concurrency: release # one upload at a time
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -57,8 +58,21 @@ jobs:
           name: binaries
           path: dist
       - name: Release
+        # Non-breaking changes replace the files of the current version, which the
+        # users follow; only for a breaking change (options, messages that are
+        # relied on, exit status) is VERSION raised
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: v1
         run: |
-          gh release create "v$GITHUB_RUN_NUMBER" dist/* --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "v$GITHUB_RUN_NUMBER" --notes "Built from $GITHUB_SHA"
+          NOTES="Built from $GITHUB_SHA"
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ; then
+            # SHA256SUMS last: it is what tells users that there is a new build
+            gh release upload "$VERSION" dist/*-x86_64 dist/*-aarch64 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$VERSION" dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$VERSION" -f sha="$GITHUB_SHA" -F force=true
+            gh release edit "$VERSION" --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$VERSION" dist/* --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$VERSION" --notes "$NOTES"
+          fi
